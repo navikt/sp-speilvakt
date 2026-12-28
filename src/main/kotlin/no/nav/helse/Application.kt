@@ -76,7 +76,7 @@ suspend fun start() {
     val bøtte = GCPBøtte()
     val kanalmedlemmer = Kanalmedlemmer.fraSlack(slackToken, SLACK_CHANNEL)
     val redTeam = RedTeam(kanalmedlemmer)
-    redTeam.byttUtDagbestemmelserFraFastlager(bøtte.hentOverstyringer())
+    bøtte.hentOverstyringer()?.let(redTeam::byttUtDagbestemmelserFraFastlager)
     val slackUpdater =
         SlackUpdater(
             Clock.system(ZoneId.of("Europe/Oslo")),

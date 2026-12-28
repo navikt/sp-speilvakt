@@ -1,7 +1,7 @@
 apiVersion: "nais.io/v1alpha1"
 kind: "Application"
 metadata:
-  name: red-team
+  name: sp-speilvakt
   namespace: tbd
   labels:
     team: tbd
@@ -30,7 +30,7 @@ spec:
         - host: api.slack.com
   gcp:
     buckets:
-      - name: tbd-red-team-bucket
+      - name: tbd-sp-speilvakt-bucket
         lifecycleCondition:
           numNewerVersions: 1
           withState: ANY

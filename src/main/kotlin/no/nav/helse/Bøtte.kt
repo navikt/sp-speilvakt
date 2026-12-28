@@ -15,11 +15,11 @@ interface Bøtte {
 
 class GCPBøtte : Bøtte {
     companion object {
-        private val bøttenavn: String = "tbd-red-team-bucket"
-        private val logger: Logger = LoggerFactory.getLogger("red-team-bøtte")
+        private val bøttenavn: String = "tbd-sp-speilvakt-bucket"
+        private val logger: Logger = LoggerFactory.getLogger("speilvakt-bøtte")
     }
 
-    override fun hentOverstyringer(): String = String(hentBøtte().get("dagbestemmelser.json").getContent())
+    override fun hentOverstyringer(): String? = hentBøtte().get("dagbestemmelser.json")?.getContent()?.let(::String)
 
     override fun lagreDagbestemmelser(overstyringsjson: String): Boolean {
         logger.info("Lagrer overstyringer i bøtta")

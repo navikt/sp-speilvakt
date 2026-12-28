@@ -2,8 +2,6 @@
 
 Holder styr på Speilvakt i Team SAS, slik at både de som har vakt og de som trenger hjelp, vet hvem som er på vakt hvilken dag. Speilvakt het tidligere red team, og koden bruker fortsatt det navnet.
 
-Imaget heter `sp-sas-redteam` som repoet, men Nais-applikasjonen heter av historiske grunner `red-team` og ikke `sp-sas-redteam`.
-
 ## Hva appen gjør
 
 - **Kalender:** Viser hvem som har speilvakt hver arbeidsdag. Det er bare de som er valgt for dagen. Dager der ingen er valgt, har ingen på vakt. En speilvakt kan ikke lagres tom, så du bytter personer i stedet for å fjerne alle. Helger og helligdager hoppes over.
