@@ -46,6 +46,11 @@ class SlackUpdater(
     // Siste sammendrag av Jira-sakene, så det kan redigeres inn uten å hente sakene på nytt
     private var jirasammendrag: String? = null
 
+    /** Siste sammendrag til nettsiden. Ktor leser den fra en annen tråd enn den som oppdaterer. */
+    @Volatile
+    var status: Vaktstatus? = null
+        private set
+
     private data class Oversikt(
         val ts: String,
         val tekst: String,
@@ -93,7 +98,32 @@ class SlackUpdater(
 
     fun update() {
         postMorgenmeldingOgOversikt()
+        if (status == null) lagStatusUtenMorgenmelding()
         tulle()
+    }
+
+    // Etter en omstart om natta, eller når oversikten mangler i tråden, lager ikke Slack-oppdateringen noe sammendrag.
+    // Da lages statusen direkte, så nettsiden ikke står tom til neste morgenmelding. Det skjer bare til statusen finnes.
+    private fun lagStatusUtenMorgenmelding() {
+        val vaktsammendrag =
+            try {
+                innmeldingsoversikt.lagTekster(clock.instant()).sammendrag
+            } catch (e: Exception) {
+                logger.warn("Klarte ikke å lage sammendraget av vaktsakene til nettsiden", e)
+                return
+            }
+        if (jirasammendrag == null) {
+            try {
+                jirasammendrag = jiraoversikt?.lagTekster()?.sammendrag
+            } catch (e: Exception) {
+                logger.warn("Klarte ikke å lage sammendraget av Jira-sakene til nettsiden", e)
+            }
+        }
+        oppdaterStatus(vaktsammendrag)
+    }
+
+    private fun oppdaterStatus(vaktsammendrag: String) {
+        status = Vaktstatus(listOfNotNull(vaktsammendrag, jirasammendrag).map(::utenSlackformatering), clock.instant())
     }
 
     // Ser i Slack hver gang, så en slettet oversikt blir postet på nytt med en gang
@@ -122,6 +152,8 @@ class SlackUpdater(
             }
         oppdaterJiraoversikt(morgenmelding.ts, morgenmelding.jiraoversiktTs)
         oppdaterSammendrag(morgenmelding, listOfNotNull(vaktsammendrag, jirasammendrag))
+        // Uten sammendrag av vaktsakene beholder nettsiden den forrige statusen, med tidspunktet den ble laget
+        if (vaktsammendrag != null) oppdaterStatus(vaktsammendrag)
     }
 
     // Egen melding i tråden, med egen feilhåndtering, så en feil her ikke stopper oversikten over vaktsaker

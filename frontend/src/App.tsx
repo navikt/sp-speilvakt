@@ -54,8 +54,28 @@ function visDato(date: string): string {
     return tekst.charAt(0).toUpperCase() + tekst.slice(1);
 }
 
+const klokkeslett = new Intl.DateTimeFormat('nb-NO', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Europe/Oslo',
+});
+const dagOgMåned = new Intl.DateTimeFormat('nb-NO', {
+    day: 'numeric',
+    month: 'numeric',
+    timeZone: 'Europe/Oslo',
+});
+const osloDato = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Oslo' });
+
+// «Oppdatert kl. 09:31», eller «Oppdatert 27.12 kl. 19:58» hvis det ikke var i dag
+function visOppdatert(oppdatert: string, idag: string): string {
+    const tidspunkt = new Date(oppdatert);
+    const kl = `kl. ${klokkeslett.format(tidspunkt)}`;
+    if (osloDato.format(tidspunkt) === idag) return `Oppdatert ${kl}`;
+    return `Oppdatert ${dagOgMåned.format(tidspunkt).replace(/\.$/, '')} ${kl}`;
+}
+
 function iDag(): string {
-    return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Oslo' }).format(new Date());
+    return osloDato.format(new Date());
 }
 
 function lagRader(days: Day[]): Rad[] {
@@ -214,6 +234,28 @@ function App() {
                         <Link href={RUTINE_URL}>Rutinen for speilvakt</Link>
                         <Link href={DASHBOARD_URL}>Dashboard for speilvakt</Link>
                     </HStack>
+                    {kalender && (
+                        <Box
+                            role="region"
+                            aria-label="Status for vaktsakene"
+                            background="neutral-soft"
+                            padding="space-4"
+                            borderRadius="8"
+                        >
+                            {kalender.status ? (
+                                <VStack gap="space-1">
+                                    {kalender.status.sammendrag.map((linje) => (
+                                        <BodyShort key={linje}>{linje}</BodyShort>
+                                    ))}
+                                    <BodyShort size="small" textColor="subtle">
+                                        {visOppdatert(kalender.status.oppdatert, idag)}
+                                    </BodyShort>
+                                </VStack>
+                            ) : (
+                                <BodyShort textColor="subtle">Statusen er ikke klar ennå.</BodyShort>
+                            )}
+                        </Box>
+                    )}
                     {feil && <Alert variant="error">{feil}</Alert>}
                     {!kalender && !feil && (
                         <VStack gap="space-2" aria-label="Henter speilvakt">

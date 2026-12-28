@@ -36,4 +36,9 @@ open class SpeilvaktMediator(
     fun teamFor(date: LocalDate) = vaktplan.teamFor(date)
 
     open fun kalender(span: Pair<LocalDate, LocalDate>) = vaktplan.kalender(span)
+
+    fun kalenderMedStatus(span: Pair<LocalDate, LocalDate>): VaktplanMedStatusDto {
+        val kalender = kalender(span)
+        return VaktplanMedStatusDto(kalender.personer, kalender.days, slackUpdater.status?.let(::StatusDto))
+    }
 }

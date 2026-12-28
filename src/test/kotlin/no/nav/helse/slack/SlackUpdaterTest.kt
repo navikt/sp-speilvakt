@@ -414,6 +414,50 @@ internal class SlackUpdaterTest : AbstractVaktplanTest() {
     }
 
     @Test
+    fun `holder på sammendragene uten Slack-formatering til nettsiden`() {
+        val slack = FakeSpeilvaktSlack()
+        val jira = Jiraoversikt(FakeInnmeldingskilde(listOf(innmelding())), START_DATE)
+        val testklokke = MutableClock(tidspunkt(8, 27, 12))
+        val updater = SlackUpdater(testklokke, slack, vaktplan(), lagInnmeldingsoversikt(), jira)
+
+        updater.update()
+        testklokke += Duration.ofSeconds(10)
+        updater.update()
+
+        assertEquals(
+            Vaktstatus(listOf("Ingen åpne vaktsaker", "1 åpen Jira-sak: 1 ikke tatt."), testklokke.instant()),
+            updater.status,
+        )
+    }
+
+    @Test
+    fun `lager statusen til nettsiden etter en omstart om natta, uten å poste i Slack`() {
+        val slack = FakeSpeilvaktSlack()
+        val jira = Jiraoversikt(FakeInnmeldingskilde(listOf(innmelding())), START_DATE)
+        val omstart = tidspunkt(2, 27, 12)
+        val updater = SlackUpdater(MutableClock(omstart), slack, vaktplan(), lagInnmeldingsoversikt(), jira)
+
+        updater.update()
+
+        assertEquals(
+            Vaktstatus(listOf("Ingen åpne vaktsaker", "1 åpen Jira-sak: 1 ikke tatt."), omstart),
+            updater.status,
+        )
+        assertEquals(emptyList(), slack.postedeMorgenmeldinger)
+        assertEquals(emptyList(), slack.oversikter)
+    }
+
+    @Test
+    fun `fjerner fet skrift og emojikoder også midt i sammendraget`() {
+        assertEquals(
+            "3 åpne vaktsaker: 1 haster, 1 ikke tatt og 1 under arbeid. Den eldste er 4 arbeidsdager gammel.",
+            utenSlackformatering(
+                ":inbox_tray: *3 åpne vaktsaker:* :rotating_light: 1 haster, 1 ikke tatt og 1 under arbeid. Den eldste er 4 arbeidsdager gammel.",
+            ),
+        )
+    }
+
+    @Test
     fun `poster Jira-sakene i en egen melding i tråden`() {
         val slack = FakeSpeilvaktSlack()
         val jira = Jiraoversikt(FakeInnmeldingskilde(listOf(innmelding())), START_DATE)
@@ -500,7 +544,7 @@ private val DESEMBER_27 = LocalDate.of(2022, 12, 27)
 private fun innmelding(vararg emojier: String) = Innmelding("1", tidspunkt(9, 26, 12), emojier.associateWith { listOf("U1") })
 
 /** Oppfører seg som kanalen i Slack: husker hva som er postet, også på tvers av omstarter. */
-private class FakeSpeilvaktSlack(
+internal class FakeSpeilvaktSlack(
     var feilVedGruppeoppdatering: Exception? = null,
     private val feilVedSøk: Exception? = null,
     private val feilVedTullesøk: Exception? = null,

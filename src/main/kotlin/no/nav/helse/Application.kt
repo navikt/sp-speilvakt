@@ -143,7 +143,7 @@ fun Application.configureRouting(mediator: SpeilvaktMediator) {
         // build.gradle.kts sin processResources-task) serveres på samme origin som API-et.
         staticResources("/", "static")
         get("vaktplan") {
-            val calendar = mediator.kalender(now() to now().plusDays(14)).json()
+            val calendar = mediator.kalenderMedStatus(now() to now().plusDays(14)).json()
             call.respondText(calendar, ContentType.Application.Json)
         }
         get("vaktplan/{date}") {
