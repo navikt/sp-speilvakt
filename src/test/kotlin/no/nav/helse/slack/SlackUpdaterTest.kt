@@ -402,7 +402,11 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
         updater.update()
 
         assertEquals(1, slack.morgenmeldingsoppdateringer.size)
-        val linjer = slack.morgenmeldingsoppdateringer.single().second.lines()
+        val linjer =
+            slack.morgenmeldingsoppdateringer
+                .single()
+                .second
+                .lines()
         assertEquals(
             listOf(":inbox_tray: *Ingen åpne vaktsaker* :tada:", ":ticket: *1 åpen Jira-sak:* 1 ikke tatt."),
             linjer.subList(1, 3),
