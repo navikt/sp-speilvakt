@@ -8,6 +8,7 @@ import {
     ErrorMessage,
     HStack,
     Heading,
+    Link,
     Page,
     Skeleton,
     Table,
@@ -18,6 +19,11 @@ import {
 
 import { hentRedTeam, lagreOverstyringer } from './api';
 import type { Day, Overstyring, RedTeamCalendar } from './types';
+
+// Samme lenker som i morgenmeldingen i Slack (RedTeamSlack.kt)
+const RUTINE_URL = 'https://sas-whiteboard.ansatt.nav.no/speilvakt.html';
+const DASHBOARD_URL =
+    'https://grafana.nav.cloud.nais.io/d/speilvakt/speilvakt?from=now-24h&to=now&timezone=browser&var-datasource=000000021&refresh=1m';
 
 type Rad =
     | { type: 'dag'; day: Day; dagIndeks: number; nyUke: boolean }
@@ -204,6 +210,10 @@ function App() {
                     <Heading level="1" size="large">
                         Speilvakt
                     </Heading>
+                    <HStack gap="space-6">
+                        <Link href={RUTINE_URL}>Rutinen for speilvakt</Link>
+                        <Link href={DASHBOARD_URL}>Dashboard for speilvakt</Link>
+                    </HStack>
                     {feil && <Alert variant="error">{feil}</Alert>}
                     {!kalender && !feil && (
                         <VStack gap="space-2" aria-label="Henter speilvakt">
