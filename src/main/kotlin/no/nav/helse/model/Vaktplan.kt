@@ -11,10 +11,10 @@ import java.time.LocalDate
  * Hvem som har speilvakt, er bare det noen har valgt for dagen. Dager uten valg har ingen på vakt.
  * [personer] er dem som kan velges.
  */
-class RedTeam(
+class Vaktplan(
     private val personer: () -> List<MemberDto>,
 ) {
-    private val dagbestemmelser = mutableMapOf<LocalDate, List<RedTeamMember>>()
+    private val dagbestemmelser = mutableMapOf<LocalDate, List<Vakthavende>>()
     private val weekend = listOf(SATURDAY, SUNDAY)
 
     fun teamFor(date: LocalDate): Day {
@@ -24,31 +24,31 @@ class RedTeam(
     }
 
     fun override(
-        redteamNavn: List<String>,
+        personnavn: List<String>,
         date: LocalDate,
     ) {
         validateDate(date)
-        require(redteamNavn.isNotEmpty()) { TOM_SPEILVAKT }
+        require(personnavn.isNotEmpty()) { TOM_SPEILVAKT }
         val kandidater = personer()
         dagbestemmelser[date] =
-            redteamNavn.distinct().map { navn ->
+            personnavn.distinct().map { navn ->
                 val person = kandidater.find { it.name == navn } ?: throw IllegalArgumentException("$navn er ikke med i teamkanalen")
-                RedTeamMember(person.name, person.slackId)
+                Vakthavende(person.name, person.slackId)
             }
     }
 
-    fun redTeamCalendar(span: Pair<LocalDate, LocalDate>): RedTeamCalendarDto {
+    fun kalender(span: Pair<LocalDate, LocalDate>): VaktplanDto {
         require(span.first.isBefore(span.second) || span.first == span.second) { "Invalid date span to generate team for" }
-        val redTeams =
+        val dager =
             span.first
                 .datesUntil(span.second)
                 .map { teamFor(it) }
                 .toList() + teamFor(span.second)
-        return RedTeamCalendarDto(personer(), redTeams)
+        return VaktplanDto(personer(), dager)
     }
 
     private fun validateDate(date: LocalDate) {
-        require(teamFor(date) is Workday) { "Trying to override red team for a non-workday: $date" }
+        require(teamFor(date) is Workday) { "Trying to override speilvakt for a non-workday: $date" }
     }
 
     fun dagbestemmelserSomJson() = jacksonObjectMapper().writerWithDefaultPrettyPrinter().writeValueAsString(dagbestemmelser)
@@ -68,11 +68,11 @@ class RedTeam(
     }
 
     // Dager som ble lagret mens speilvakt hadde roller, har et team-felt, og samme person kan stå der to ganger
-    private fun JsonNode.somDagbestemmelser(): List<RedTeamMember> {
+    private fun JsonNode.somDagbestemmelser(): List<Vakthavende> {
         if (!this.isArray) return emptyList()
         return this
             .values()
-            .map { RedTeamMember(name = it["name"].asString(), slackId = it["slackId"].asString()) }
+            .map { Vakthavende(name = it["name"].asString(), slackId = it["slackId"].asString()) }
             .distinctBy { it.slackId }
     }
 }
@@ -84,7 +84,7 @@ data class Overstyring(
     val speilvakt: List<String>,
 )
 
-data class RedTeamCalendarDto(
+data class VaktplanDto(
     val personer: List<MemberDto>,
     val days: List<Day>,
 ) {
@@ -97,7 +97,7 @@ interface Day {
 
 data class Workday(
     val date: LocalDate,
-    val speilvakt: List<RedTeamMember>,
+    val speilvakt: List<Vakthavende>,
 ) : Day {
     fun harSpeilvakt() = speilvakt.isNotEmpty()
 }

@@ -30,7 +30,7 @@ Når du jobber med frontenden, er det enklere å la Vite servere den:
 2. Kjør `pnpm dev` i `frontend/`.
 3. Åpne adressen Vite skriver ut, vanligvis `http://localhost:5173`.
 
-Vite oppdaterer siden når du lagrer, og sender kall til `/red-team` videre til Ktor på port 8080.
+Vite oppdaterer siden når du lagrer, og sender kall til `/vaktplan` videre til Ktor på port 8080.
 
 ## Bygge
 

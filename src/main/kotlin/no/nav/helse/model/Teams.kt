@@ -7,7 +7,7 @@ data class MemberDto(
 )
 
 /** En som har speilvakt en dag. Navnet og Slack-ID-en lagres, så dagen ikke endres når noen går ut av kanalen. */
-data class RedTeamMember(
+data class Vakthavende(
     val name: String,
     val slackId: String,
 )

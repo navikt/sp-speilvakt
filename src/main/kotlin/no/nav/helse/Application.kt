@@ -26,10 +26,10 @@ import no.nav.helse.innmeldinger.Innmeldingsoversikt
 import no.nav.helse.innmeldinger.Jiraoversikt
 import no.nav.helse.innmeldinger.SlackInnmeldinger
 import no.nav.helse.model.Overstyring
-import no.nav.helse.model.RedTeam
+import no.nav.helse.model.Vaktplan
 import no.nav.helse.slack.Kanalmedlemmer
-import no.nav.helse.slack.RedTeamSlackClient
 import no.nav.helse.slack.SlackUpdater
+import no.nav.helse.slack.SpeilvaktSlackClient
 import org.slf4j.LoggerFactory
 import org.slf4j.event.Level
 import tools.jackson.databind.cfg.DateTimeFeature
@@ -70,22 +70,22 @@ internal val mapper =
 fun main() = runBlocking { start() }
 
 suspend fun start() {
-    val logger = LoggerFactory.getLogger("red-team")
+    val logger = LoggerFactory.getLogger("speilvakt")
     val slackToken =
         System.getenv("SLACK_BOT_USER_OAUTH_TOKEN") ?: error("Could not find slack token in envvar: SLACK_BOT_USER_OAUTH_TOKEN")
     val bøtte = GCPBøtte()
     val kanalmedlemmer = Kanalmedlemmer.fraSlack(slackToken, SLACK_CHANNEL)
-    val redTeam = RedTeam(kanalmedlemmer)
-    bøtte.hentOverstyringer()?.let(redTeam::byttUtDagbestemmelserFraFastlager)
+    val vaktplan = Vaktplan(kanalmedlemmer)
+    bøtte.hentOverstyringer()?.let(vaktplan::byttUtDagbestemmelserFraFastlager)
     val slackUpdater =
         SlackUpdater(
             Clock.system(ZoneId.of("Europe/Oslo")),
-            RedTeamSlackClient(slackToken, SLACK_CHANNEL, TULLEKANAL, SLACK_USER_GROUP, Kanalmedlemmer.fraSlack(slackToken, TULLEKANAL)),
-            redTeam,
+            SpeilvaktSlackClient(slackToken, SLACK_CHANNEL, TULLEKANAL, SLACK_USER_GROUP, Kanalmedlemmer.fraSlack(slackToken, TULLEKANAL)),
+            vaktplan,
             Innmeldingsoversikt(SlackInnmeldinger(slackToken, INNMELDINGSKANAL), INNMELDINGER_FRA),
             Jiraoversikt(SlackInnmeldinger(slackToken, JIRAKANAL), INNMELDINGER_FRA),
         )
-    val mediator = RedteamMediator(slackUpdater, redTeam, bøtte)
+    val mediator = SpeilvaktMediator(slackUpdater, vaktplan, bøtte)
     val ktorServer = ktor(mediator)
     try {
         coroutineScope {
@@ -110,7 +110,7 @@ suspend fun start() {
     }
 }
 
-fun ktor(mediator: RedteamMediator) =
+fun ktor(mediator: SpeilvaktMediator) =
     embeddedServer(
         factory = CIO,
         environment = applicationEnvironment {},
@@ -119,10 +119,10 @@ fun ktor(mediator: RedteamMediator) =
                 port = 8080
             }
         },
-    ) { redTeamModule(mediator) }
+    ) { speilvaktModule(mediator) }
         .start(wait = false)
 
-fun Application.redTeamModule(mediator: RedteamMediator) {
+fun Application.speilvaktModule(mediator: SpeilvaktMediator) {
     configureRouting(mediator)
     install(ContentNegotiation) {
         json()
@@ -136,23 +136,23 @@ fun Application.redTeamModule(mediator: RedteamMediator) {
     }
 }
 
-fun Application.configureRouting(mediator: RedteamMediator) {
-    val logger = LoggerFactory.getLogger("red-team-api")
+fun Application.configureRouting(mediator: SpeilvaktMediator) {
+    val logger = LoggerFactory.getLogger("speilvakt-api")
     routing {
         // Frontendens statiske filer (bygget med pnpm i frontend/, kopiert inn i static/ av
         // build.gradle.kts sin processResources-task) serveres på samme origin som API-et.
         staticResources("/", "static")
-        get("red-team") {
-            val calendar = mediator.redTeamCalendar(now() to now().plusDays(14)).json()
+        get("vaktplan") {
+            val calendar = mediator.kalender(now() to now().plusDays(14)).json()
             call.respondText(calendar, ContentType.Application.Json)
         }
-        get("red-team/{date}") {
+        get("vaktplan/{date}") {
             val date =
                 LocalDate.parse(call.parameters["date"] ?: throw IllegalArgumentException("missing parameter: <date>"))
             val day = mediator.teamFor(date).json()
             call.respondText(day, ContentType.Application.Json)
         }
-        post("red-team") {
+        post("vaktplan") {
             val overstyringerJson = call.receiveText()
             val overstyringer = mapper.readValue<List<Overstyring>>(overstyringerJson)
 
@@ -164,7 +164,7 @@ fun Application.configureRouting(mediator: RedteamMediator) {
                     ContentType.Application.Json,
                     HttpStatusCode.BadRequest,
                 )
-                logger.warn("Error during overriding red-team: {}", e.message)
+                logger.warn("Error during overriding speilvakt: {}", e.message)
                 return@post
             }
             call.respondText("OK")

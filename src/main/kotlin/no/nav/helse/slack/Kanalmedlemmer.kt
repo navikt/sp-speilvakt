@@ -25,7 +25,7 @@ class Kanalmedlemmer internal constructor(
     private val slåOpp: (String) -> BrukerSvar.Bruker?,
     private val clock: Clock = Clock.systemUTC(),
 ) : () -> List<MemberDto> {
-    private val logger = LoggerFactory.getLogger("red-team-kanalmedlemmer")
+    private val logger = LoggerFactory.getLogger("speilvakt-kanalmedlemmer")
     private var personer: List<MemberDto>? = null
     private var hentet: Instant? = null
 

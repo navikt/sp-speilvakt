@@ -15,7 +15,7 @@ class Jiraoversikt(
     private val kilde: Innmeldingskilde,
     private val startdato: LocalDate,
 ) {
-    private val logger = LoggerFactory.getLogger("red-team-innmeldinger")
+    private val logger = LoggerFactory.getLogger("speilvakt-innmeldinger")
 
     fun lag(): String = lagTekster().oversikt
 

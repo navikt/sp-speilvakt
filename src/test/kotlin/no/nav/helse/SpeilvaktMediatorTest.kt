@@ -4,45 +4,45 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import no.nav.helse.model.Overstyring
-import no.nav.helse.slack.RedTeamSlack
 import no.nav.helse.slack.SlackUpdater
+import no.nav.helse.slack.SpeilvaktSlack
 import org.junit.jupiter.api.Test
 
-internal class RedteamMediatorTest : AbstractRedTeamTest() {
+internal class SpeilvaktMediatorTest : AbstractVaktplanTest() {
     @Test
     fun `same day override updates slackGroup`() {
-        val slackClient = mockk<RedTeamSlack>(relaxUnitFun = true)
+        val slackClient = mockk<SpeilvaktSlack>(relaxUnitFun = true)
 
         val mediator =
-            RedteamMediator(
-                slackUpdater = SlackUpdater(testklokke(START_DATE), slackClient, redTeam(), lagInnmeldingsoversikt()),
-                redTeam = redTeam(),
+            SpeilvaktMediator(
+                slackUpdater = SlackUpdater(testklokke(START_DATE), slackClient, vaktplan(), lagInnmeldingsoversikt()),
+                vaktplan = vaktplan(),
             )
         mediator.override(listOf(Overstyring(START_DATE, listOf("Sondre"))))
-        verify { slackClient.updateRedTeamGroup(any()) }
+        verify { slackClient.updateSpeilvaktGroup(any()) }
     }
 
     @Test
     fun `not same day override does not trigger update to slackGroup`() {
-        val slackClient = mockk<RedTeamSlack>()
-        every { slackClient.updateRedTeamGroup(any()) } returns Unit
+        val slackClient = mockk<SpeilvaktSlack>()
+        every { slackClient.updateSpeilvaktGroup(any()) } returns Unit
 
         val mediator =
-            RedteamMediator(
-                slackUpdater = SlackUpdater(testklokke(START_DATE), slackClient, redTeam(), lagInnmeldingsoversikt()),
-                redTeam = redTeam(),
+            SpeilvaktMediator(
+                slackUpdater = SlackUpdater(testklokke(START_DATE), slackClient, vaktplan(), lagInnmeldingsoversikt()),
+                vaktplan = vaktplan(),
             )
         mediator.override(listOf(Overstyring(START_DATE.plusDays(1), listOf("Sondre"))))
-        verify(exactly = 0) { slackClient.updateRedTeamGroup(any()) }
+        verify(exactly = 0) { slackClient.updateSpeilvaktGroup(any()) }
     }
 
     @Test
     fun `oppdaterer Slack én gang per dag, etter at alle endringene er gjort`() {
         val slackUpdater = mockk<SlackUpdater>(relaxed = true)
-        val redTeam = redTeam()
-        val før = redTeam.teamFor(START_DATE)
+        val vaktplan = vaktplan()
+        val før = vaktplan.teamFor(START_DATE)
 
-        RedteamMediator(slackUpdater, redTeam).override(
+        SpeilvaktMediator(slackUpdater, vaktplan).override(
             listOf(
                 Overstyring(START_DATE, listOf("David")),
                 Overstyring(START_DATE, listOf("Cecilie")),

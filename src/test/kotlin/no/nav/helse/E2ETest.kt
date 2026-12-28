@@ -9,7 +9,7 @@ import io.ktor.server.plugins.contentnegotiation.*
 import io.ktor.server.testing.*
 import io.mockk.mockk
 import no.nav.helse.model.MemberDto
-import no.nav.helse.model.RedTeam
+import no.nav.helse.model.Vaktplan
 import no.nav.helse.slack.SlackUpdater
 import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -23,11 +23,11 @@ internal class E2ETest {
     private fun ApplicationTestBuilder.startApp() {
         val personer = listOf(MemberDto("Elias", "slack1"), MemberDto("Jakob", "slack2"), MemberDto("Håkon", "slack3"), MemberDto("Amalie", "slack4"), MemberDto("Margrethe", "slack5"))
         val mediator =
-            object : RedteamMediator(
+            object : SpeilvaktMediator(
                 slackUpdater = mockk<SlackUpdater>(relaxed = true),
-                redTeam = RedTeam { personer },
+                vaktplan = Vaktplan { personer },
             ) {
-                override fun redTeamCalendar(span: Pair<LocalDate, LocalDate>) = super.redTeamCalendar(startdate to startdate.plusDays(14))
+                override fun kalender(span: Pair<LocalDate, LocalDate>) = super.kalender(startdate to startdate.plusDays(14))
             }
         application {
             install(ContentNegotiation) {
@@ -39,7 +39,7 @@ internal class E2ETest {
 
     private suspend fun ApplicationTestBuilder.speilvakt(dato: String) =
         jacksonObjectMapper()
-            .readTree(client.get("/red-team").bodyAsText())["days"]
+            .readTree(client.get("/vaktplan").bodyAsText())["days"]
             .single { it["date"].asString() == dato }["speilvakt"]
             .values()
             .map { it["name"].asString() }
@@ -51,7 +51,7 @@ internal class E2ETest {
             startApp()
 
             val response =
-                client.post("/red-team") {
+                client.post("/vaktplan") {
                     contentType(ContentType.Application.Json)
                     setBody(
                         """[{"date": "2025-01-07", "speilvakt": ["Margrethe"]},
@@ -64,12 +64,12 @@ internal class E2ETest {
         }
 
     @Test
-    fun `red team members can be overriden`() =
+    fun `speilvakt can be overriden`() =
         testApplication {
             startApp()
 
             val response =
-                client.post("/red-team") {
+                client.post("/vaktplan") {
                     contentType(ContentType.Application.Json)
                     setBody(jsonBody)
                 }

@@ -17,10 +17,10 @@ import {
     VStack,
 } from '@navikt/ds-react';
 
-import { hentRedTeam, lagreOverstyringer } from './api';
-import type { Day, Overstyring, RedTeamCalendar } from './types';
+import { hentVaktplan, lagreOverstyringer } from './api';
+import type { Day, Overstyring, Vaktplan } from './types';
 
-// Samme lenker som i morgenmeldingen i Slack (RedTeamSlack.kt)
+// Samme lenker som i morgenmeldingen i Slack (SpeilvaktSlack.kt)
 const RUTINE_URL = 'https://sas-whiteboard.ansatt.nav.no/speilvakt.html';
 const DASHBOARD_URL =
     'https://grafana.nav.cloud.nais.io/d/speilvakt/speilvakt?from=now-24h&to=now&timezone=browser&var-datasource=000000021&refresh=1m';
@@ -76,7 +76,7 @@ function sammeMedlemmer(a: string[], b: string[]): boolean {
     return a.length === b.length && a.every((it) => b.includes(it));
 }
 
-function nesteRedTeamDag(days: Day[], dagIndeks: number): Day | undefined {
+function nesteVaktdag(days: Day[], dagIndeks: number): Day | undefined {
     return days.slice(dagIndeks + 1).find((day) => day.speilvakt !== undefined);
 }
 
@@ -87,7 +87,7 @@ function søndagISammeUke(date: string): string {
     return dato.toISOString().slice(0, 10);
 }
 
-function resterendeRedTeamDagerIUken(days: Day[], dagIndeks: number): Day[] {
+function resterendeVaktdagerIUken(days: Day[], dagIndeks: number): Day[] {
     const søndag = søndagISammeUke(days[dagIndeks].date);
     return days.slice(dagIndeks + 1).filter((day) => day.speilvakt !== undefined && day.date <= søndag);
 }
@@ -115,7 +115,7 @@ const comboboxbredde = { width: '40rem', maxWidth: '100%' };
 const lagrelinje = { position: 'sticky', bottom: 0, zIndex: 1 } as const;
 
 function App() {
-    const [kalender, setKalender] = useState<RedTeamCalendar | null>(null);
+    const [kalender, setKalender] = useState<Vaktplan | null>(null);
     const [overstyringer, setOverstyringer] = useState<Overstyring[]>([]);
     const [feil, setFeil] = useState<string | null>(null);
     const [lagrer, setLagrer] = useState(false);
@@ -123,7 +123,7 @@ function App() {
 
     const oppdater = useCallback(
         () =>
-            hentRedTeam()
+            hentVaktplan()
                 .then((nyKalender) => {
                     setKalender(nyKalender);
                     setFeil(null);
@@ -256,11 +256,8 @@ function App() {
                                         </Table.Row>
                                     ) : (
                                         (() => {
-                                            const nesteDag = nesteRedTeamDag(kalender.days, rad.dagIndeks);
-                                            const restenAvUken = resterendeRedTeamDagerIUken(
-                                                kalender.days,
-                                                rad.dagIndeks,
-                                            );
+                                            const nesteDag = nesteVaktdag(kalender.days, rad.dagIndeks);
+                                            const restenAvUken = resterendeVaktdagerIUken(kalender.days, rad.dagIndeks);
                                             return (
                                                 <Table.Row key={rad.day.date} selected={rad.day.date === idag}>
                                                     <Table.HeaderCell scope="row" style={medUkeskille(rad)}>

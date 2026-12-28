@@ -51,7 +51,7 @@ class Innmeldingsoversikt(
     private val startdato: LocalDate,
     private val ukerIStatistikk: Long = 8,
 ) {
-    private val logger = LoggerFactory.getLogger("red-team-innmeldinger")
+    private val logger = LoggerFactory.getLogger("speilvakt-innmeldinger")
 
     fun lag(nå: Instant): String = lagTekster(nå).oversikt
 

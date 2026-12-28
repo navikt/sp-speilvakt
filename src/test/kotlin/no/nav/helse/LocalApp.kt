@@ -4,7 +4,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import no.nav.helse.model.MemberDto
-import no.nav.helse.model.RedTeam
+import no.nav.helse.model.Vaktplan
 import no.nav.helse.slack.SlackUpdater
 
 // Starter Ktor-appen lokalt på http://localhost:8080 uten Slack og GCP-bøtte. Personene som kan
@@ -13,9 +13,9 @@ import no.nav.helse.slack.SlackUpdater
 fun main(): Unit =
     runBlocking {
         val personer = listOf("Éomer", "Éowyn", "Gamling", "Háma", "Théoden").map { MemberDto(it, "SLACKID-$it") }
-        val redTeam = RedTeam { personer }
+        val vaktplan = Vaktplan { personer }
         val slackUpdater: SlackUpdater = mockk(relaxed = true)
-        val mediator = RedteamMediator(slackUpdater, redTeam, object : Bøtte {})
+        val mediator = SpeilvaktMediator(slackUpdater, vaktplan, object : Bøtte {})
         ktor(mediator)
         awaitCancellation()
     }

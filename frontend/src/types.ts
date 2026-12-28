@@ -10,7 +10,7 @@ export type Day = {
 };
 
 // Alle i teamkanalen kan velges til speilvakt.
-export type RedTeamCalendar = {
+export type Vaktplan = {
     personer: Member[];
     days: Day[];
 };

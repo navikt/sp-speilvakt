@@ -1,9 +1,9 @@
 package no.nav.helse.innmeldinger
 
-import no.nav.helse.model.RedTeamMember
+import no.nav.helse.model.Vakthavende
 import no.nav.helse.model.Workday
-import no.nav.helse.slack.RedTeamSlack.Companion.medSammendrag
-import no.nav.helse.slack.RedTeamSlack.Companion.morgenmeldingstekst
+import no.nav.helse.slack.SpeilvaktSlack.Companion.medSammendrag
+import no.nav.helse.slack.SpeilvaktSlack.Companion.morgenmeldingstekst
 import tools.jackson.module.kotlin.jacksonMapperBuilder
 import java.net.URLEncoder
 import java.nio.file.Files
@@ -65,12 +65,12 @@ fun main() {
         ).lagTekster(nå)
 
     // Navn i stedet for omtaler, siden Block Kit Builder ikke kjenner de oppdiktede Slack-id-ene
-    val redTeam =
+    val vaktplan =
         Workday(
             LocalDate.now(oslo),
-            listOf(RedTeamMember("Kari Nordmann", "U1"), RedTeamMember("Ola Nordmann", "U2")),
+            listOf(Vakthavende("Kari Nordmann", "U1"), Vakthavende("Ola Nordmann", "U2")),
         )
-    skrivUt("Morgenmeldingen", "morgenmelding", medSammendrag(morgenmeldingstekst(redTeam, tagg = false), tekster.sammendrag))
+    skrivUt("Morgenmeldingen", "morgenmelding", medSammendrag(morgenmeldingstekst(vaktplan, tagg = false), tekster.sammendrag))
     skrivUt("Oversikten i tråden", "oversikt", tekster.oversikt)
 }
 

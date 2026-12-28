@@ -4,11 +4,11 @@ import com.slack.api.Slack
 import com.slack.api.model.Message
 import no.nav.helse.innmeldinger.SAMMENDRAGSMERKER
 import no.nav.helse.model.MemberDto
-import no.nav.helse.model.RedTeamMember
+import no.nav.helse.model.Vakthavende
 import no.nav.helse.model.Workday
-import no.nav.helse.slack.RedTeamSlack.Companion.manglerSpeilvaktTekst
-import no.nav.helse.slack.RedTeamSlack.Companion.morgenmeldingUtenRedTeamTekst
-import no.nav.helse.slack.RedTeamSlack.Companion.morgenmeldingstekst
+import no.nav.helse.slack.SpeilvaktSlack.Companion.manglerSpeilvaktTekst
+import no.nav.helse.slack.SpeilvaktSlack.Companion.morgenmeldingUtenSpeilvaktTekst
+import no.nav.helse.slack.SpeilvaktSlack.Companion.morgenmeldingstekst
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatterBuilder
@@ -26,14 +26,14 @@ data class Morgenmelding(
     val tekst: String,
 )
 
-interface RedTeamSlack {
+interface SpeilvaktSlack {
     fun finnMorgenmelding(dato: LocalDate): Morgenmelding?
 
     /**
-     * @param tagg tagger red team når true, ellers står bare navnene i meldingen
+     * @param tagg tagger dem som har speilvakt, når true, ellers står bare navnene i meldingen
      * @return ts til meldingen, slik at det kan svares i tråden
      */
-    fun postRedTeam(
+    fun postSpeilvakt(
         team: Workday,
         tagg: Boolean,
     ): String
@@ -44,7 +44,7 @@ interface RedTeamSlack {
      * @param tagg tagger Slack-gruppa, som fortsatt har de som hadde vakt sist
      * @return ts til meldingen, slik at det kan svares i tråden
      */
-    fun postMorgenmeldingUtenRedTeam(
+    fun postMorgenmeldingUtenSpeilvakt(
         dato: LocalDate,
         manglerVakt: Boolean = false,
         tagg: Boolean = false,
@@ -72,7 +72,7 @@ interface RedTeamSlack {
         tekst: String,
     )
 
-    /** Redigerer morgenmeldingen. Slack varsler ikke om omtaler ved redigering, så red team tagges ikke på nytt. */
+    /** Redigerer morgenmeldingen. Slack varsler ikke om omtaler ved redigering, så de som har speilvakt, tagges ikke på nytt. */
     fun oppdaterMorgenmelding(
         ts: String,
         dato: LocalDate,
@@ -89,7 +89,7 @@ interface RedTeamSlack {
 
     fun tullOgFjas(dato: LocalDate)
 
-    fun updateRedTeamGroup(team: Workday)
+    fun updateSpeilvaktGroup(team: Workday)
 
     companion object {
         fun Workday.toPostText() = speilvakt.joinToString { "<@${it.slackId}>" }
@@ -114,7 +114,7 @@ interface RedTeamSlack {
         ) = ":pilot: :small_airplane: Speilvakt ${team.date.format(formatter)}: ${team.tekst(tagg)}\n" +
             LENKER
 
-        fun morgenmeldingUtenRedTeamTekst(dato: LocalDate) = ":pilot: Ingen har speilvakt ${dato.format(formatter)}. Oversikten over vaktsaker ligger i tråden.\n$LENKER"
+        fun morgenmeldingUtenSpeilvaktTekst(dato: LocalDate) = ":pilot: Ingen har speilvakt ${dato.format(formatter)}. Oversikten over vaktsaker ligger i tråden.\n$LENKER"
 
         /** @param gruppe ID-en til Slack-gruppa som skal tagges, eller null for ikke å tagge */
         fun manglerSpeilvaktTekst(
@@ -124,7 +124,7 @@ interface RedTeamSlack {
             (gruppe?.let { "<!subteam^$it>, dere hadde vakt sist. " } ?: "") +
             "Velg hvem som har vakt.\n$LENKER"
 
-        fun nyeSpeilvakterTekst(nye: List<RedTeamMember>) = ":pilot: Speilvakt er endret. ${oppramsing(nye.map { "<@${it.slackId}>" })} har vakt nå :thanks:"
+        fun nyeSpeilvakterTekst(nye: List<Vakthavende>) = ":pilot: Speilvakt er endret. ${oppramsing(nye.map { "<@${it.slackId}>" })} har vakt nå :thanks:"
 
         private fun oppramsing(ord: List<String>) = if (ord.size < 2) ord.joinToString() else ord.dropLast(1).joinToString() + " og " + ord.last()
 
@@ -155,14 +155,14 @@ interface RedTeamSlack {
     }
 }
 
-class RedTeamSlackClient(
+class SpeilvaktSlackClient(
     private val token: String,
     private val slackChannel: String,
     private val tullekanal: String,
     private val userGroup: String,
     /** De som kan bli tagget i fredagstullet, altså medlemmene i [tullekanal] */
     private val tullefolk: () -> List<MemberDto>,
-) : RedTeamSlack {
+) : SpeilvaktSlack {
     private val client: Slack get() = Slack.getInstance()
 
     // Morgenmeldingen og oversikten merkes med metadata, så appen finner dem igjen uten å huske noe selv
@@ -221,7 +221,7 @@ class RedTeamSlackClient(
         }
     }
 
-    override fun postRedTeam(
+    override fun postSpeilvakt(
         team: Workday,
         tagg: Boolean,
     ): String {
@@ -239,12 +239,12 @@ class RedTeamSlackClient(
         return response.ts
     }
 
-    override fun postMorgenmeldingUtenRedTeam(
+    override fun postMorgenmeldingUtenSpeilvakt(
         dato: LocalDate,
         manglerVakt: Boolean,
         tagg: Boolean,
     ): String {
-        val tekst = if (manglerVakt) manglerSpeilvaktTekst(dato, userGroup.takeIf { tagg }) else morgenmeldingUtenRedTeamTekst(dato)
+        val tekst = if (manglerVakt) manglerSpeilvaktTekst(dato, userGroup.takeIf { tagg }) else morgenmeldingUtenSpeilvaktTekst(dato)
         val response =
             client.methods(token).chatPostMessage {
                 it
@@ -374,7 +374,7 @@ class RedTeamSlackClient(
         }
     }
 
-    override fun updateRedTeamGroup(team: Workday) {
+    override fun updateSpeilvaktGroup(team: Workday) {
         val slackIDs = team.speilvakt.map { it.slackId }
         val response = client.methods(token).usergroupsUsersUpdate { it.usergroup(userGroup).users(slackIDs) }
         if (!response.isOk) {
@@ -383,10 +383,10 @@ class RedTeamSlackClient(
     }
 
     private companion object {
-        const val MORGENMELDING = "red_team_morgenmelding"
-        const val INNMELDINGSOVERSIKT = "red_team_innmeldingsoversikt"
-        const val JIRAOVERSIKT = "red_team_jiraoversikt"
-        const val FREDAGSTULL = "red_team_fredagstull"
+        const val MORGENMELDING = "speilvakt_morgenmelding"
+        const val INNMELDINGSOVERSIKT = "speilvakt_innmeldingsoversikt"
+        const val JIRAOVERSIKT = "speilvakt_jiraoversikt"
+        const val FREDAGSTULL = "speilvakt_fredagstull"
         val oslo: ZoneId = ZoneId.of("Europe/Oslo")
         val oversiktsmetadata = Message.Metadata(INNMELDINGSOVERSIKT, mapOf("innhold" to "innmeldingsoversikt"))
         val jiraoversiktsmetadata = Message.Metadata(JIRAOVERSIKT, mapOf("innhold" to "jiraoversikt"))

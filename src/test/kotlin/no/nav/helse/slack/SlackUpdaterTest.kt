@@ -1,16 +1,16 @@
 package no.nav.helse.slack
 
-import no.nav.helse.AbstractRedTeamTest
-import no.nav.helse.AbstractRedTeamTest.Companion.tidspunkt
+import no.nav.helse.AbstractVaktplanTest
+import no.nav.helse.AbstractVaktplanTest.Companion.tidspunkt
 import no.nav.helse.innmeldinger.Innmelding
 import no.nav.helse.innmeldinger.Jiraoversikt
 import no.nav.helse.model.Workday
-import no.nav.helse.slack.RedTeamSlack.Companion.manglerSpeilvaktTekst
-import no.nav.helse.slack.RedTeamSlack.Companion.medSammendrag
-import no.nav.helse.slack.RedTeamSlack.Companion.medSammendragFra
-import no.nav.helse.slack.RedTeamSlack.Companion.morgenmeldingUtenRedTeamTekst
-import no.nav.helse.slack.RedTeamSlack.Companion.morgenmeldingstekst
-import no.nav.helse.slack.RedTeamSlack.Companion.toPostText
+import no.nav.helse.slack.SpeilvaktSlack.Companion.manglerSpeilvaktTekst
+import no.nav.helse.slack.SpeilvaktSlack.Companion.medSammendrag
+import no.nav.helse.slack.SpeilvaktSlack.Companion.medSammendragFra
+import no.nav.helse.slack.SpeilvaktSlack.Companion.morgenmeldingUtenSpeilvaktTekst
+import no.nav.helse.slack.SpeilvaktSlack.Companion.morgenmeldingstekst
+import no.nav.helse.slack.SpeilvaktSlack.Companion.toPostText
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.LocalDate
@@ -18,13 +18,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-internal class SlackUpdaterTest : AbstractRedTeamTest() {
+internal class SlackUpdaterTest : AbstractVaktplanTest() {
     @Test
     fun `poster morgenmelding, gruppe og oversikt én gang på en arbeidsdag`() {
-        val slack = FakeRedTeamSlack()
+        val slack = FakeSpeilvaktSlack()
         val oversikt = lagInnmeldingsoversikt()
         val testklokke = MutableClock(tidspunkt(7, 27, 12))
-        val updater = SlackUpdater(testklokke, slack, redTeam(), oversikt)
+        val updater = SlackUpdater(testklokke, slack, vaktplan(), oversikt)
 
         updater.update()
         assertEquals(0, slack.postedeMorgenmeldinger.size)
@@ -43,11 +43,11 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `oppdaterer oversikten når en sak blir løst`() {
-        val slack = FakeRedTeamSlack()
+        val slack = FakeSpeilvaktSlack()
         val kilde = FakeInnmeldingskilde(listOf(innmelding()))
         val oversikt = lagInnmeldingsoversikt(kilde)
         val testklokke = MutableClock(tidspunkt(8, 27, 12))
-        val updater = SlackUpdater(testklokke, slack, redTeam(), oversikt)
+        val updater = SlackUpdater(testklokke, slack, vaktplan(), oversikt)
         updater.update()
 
         kilde.innmeldinger = listOf(innmelding("checked"))
@@ -60,12 +60,12 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `oppdaterer oversikten etter omstart`() {
-        val slack = FakeRedTeamSlack()
-        SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, redTeam(), lagInnmeldingsoversikt()).update()
+        val slack = FakeSpeilvaktSlack()
+        SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, vaktplan(), lagInnmeldingsoversikt()).update()
 
         val testklokke = MutableClock(tidspunkt(10, 27, 12))
         val oversikt = lagInnmeldingsoversikt(FakeInnmeldingskilde(listOf(innmelding())))
-        val etterOmstart = SlackUpdater(testklokke, slack, redTeam(), oversikt)
+        val etterOmstart = SlackUpdater(testklokke, slack, vaktplan(), oversikt)
         etterOmstart.update()
         etterOmstart.update()
 
@@ -75,8 +75,8 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `poster oversikten på nytt når den er slettet`() {
-        val slack = FakeRedTeamSlack()
-        val updater = SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, redTeam(), lagInnmeldingsoversikt())
+        val slack = FakeSpeilvaktSlack()
+        val updater = SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, vaktplan(), lagInnmeldingsoversikt())
         updater.update()
 
         slack.slettOversikter()
@@ -89,11 +89,11 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `oppdaterer oversikten også om kvelden og natta`() {
-        val slack = FakeRedTeamSlack()
+        val slack = FakeSpeilvaktSlack()
         val kilde = FakeInnmeldingskilde()
         val oversikt = lagInnmeldingsoversikt(kilde)
         val testklokke = MutableClock(tidspunkt(15, 27, 12))
-        val updater = SlackUpdater(testklokke, slack, redTeam(), oversikt)
+        val updater = SlackUpdater(testklokke, slack, vaktplan(), oversikt)
         updater.update()
 
         kilde.innmeldinger = listOf(innmelding())
@@ -105,8 +105,8 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `poster ikke ny melding etter kl 20`() {
-        val slack = FakeRedTeamSlack()
-        val updater = SlackUpdater(MutableClock(tidspunkt(20, 27, 12)), slack, redTeam(), lagInnmeldingsoversikt())
+        val slack = FakeSpeilvaktSlack()
+        val updater = SlackUpdater(MutableClock(tidspunkt(20, 27, 12)), slack, vaktplan(), lagInnmeldingsoversikt())
 
         updater.update()
 
@@ -117,9 +117,9 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `tagger bare speilvakt mellom kl 8 og 16`() {
-        val slack = FakeRedTeamSlack()
+        val slack = FakeSpeilvaktSlack()
         val testklokke = MutableClock(tidspunkt(16, 27, 12))
-        val updater = SlackUpdater(testklokke, slack, redTeam(), lagInnmeldingsoversikt())
+        val updater = SlackUpdater(testklokke, slack, vaktplan(), lagInnmeldingsoversikt())
 
         updater.update()
         testklokke.nyttTidspunkt(15, 28, 12)
@@ -131,14 +131,14 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `endring samme dag redigeres inn i morgenmeldingen, og de nye tagges i tråden`() {
-        val slack = FakeRedTeamSlack()
-        val redTeam = redTeam()
-        val updater = SlackUpdater(MutableClock(tidspunkt(10, 27, 12)), slack, redTeam, lagInnmeldingsoversikt(FakeInnmeldingskilde(listOf(innmelding()))))
+        val slack = FakeSpeilvaktSlack()
+        val vaktplan = vaktplan()
+        val updater = SlackUpdater(MutableClock(tidspunkt(10, 27, 12)), slack, vaktplan, lagInnmeldingsoversikt(FakeInnmeldingskilde(listOf(innmelding()))))
         updater.update()
         updater.update()
 
-        val før = redTeam.teamFor(DESEMBER_27)
-        redTeam.override(listOf("David", "Sondre"), DESEMBER_27)
+        val før = vaktplan.teamFor(DESEMBER_27)
+        vaktplan.override(listOf("David", "Sondre"), DESEMBER_27)
         updater.handleOverride(DESEMBER_27, før)
 
         assertEquals(1, slack.postedeMorgenmeldinger.size)
@@ -161,13 +161,13 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `tagger ikke nye speilvakter i tråden etter kl 16`() {
-        val slack = FakeRedTeamSlack()
-        val redTeam = redTeam()
-        val updater = SlackUpdater(MutableClock(tidspunkt(16, 27, 12)), slack, redTeam, lagInnmeldingsoversikt())
+        val slack = FakeSpeilvaktSlack()
+        val vaktplan = vaktplan()
+        val updater = SlackUpdater(MutableClock(tidspunkt(16, 27, 12)), slack, vaktplan, lagInnmeldingsoversikt())
         updater.update()
 
-        val før = redTeam.teamFor(DESEMBER_27)
-        redTeam.override(listOf("David"), DESEMBER_27)
+        val før = vaktplan.teamFor(DESEMBER_27)
+        vaktplan.override(listOf("David"), DESEMBER_27)
         updater.handleOverride(DESEMBER_27, før)
 
         assertTrue(
@@ -181,13 +181,13 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `endring før morgenmeldingen er postet, kommer med i morgenmeldingen`() {
-        val slack = FakeRedTeamSlack()
-        val redTeam = redTeam()
+        val slack = FakeSpeilvaktSlack()
+        val vaktplan = vaktplan()
         val testklokke = MutableClock(tidspunkt(7, 27, 12))
-        val updater = SlackUpdater(testklokke, slack, redTeam, lagInnmeldingsoversikt())
+        val updater = SlackUpdater(testklokke, slack, vaktplan, lagInnmeldingsoversikt())
 
-        val før = redTeam.teamFor(DESEMBER_27)
-        redTeam.override(listOf("David"), DESEMBER_27)
+        val før = vaktplan.teamFor(DESEMBER_27)
+        vaktplan.override(listOf("David"), DESEMBER_27)
         updater.handleOverride(DESEMBER_27, før)
         testklokke.nyttTidspunkt(8, 27, 12)
         updater.update()
@@ -199,8 +199,8 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `tar igjen morgenmeldingen når appen starter etter kl 8`() {
-        val slack = FakeRedTeamSlack()
-        val updater = SlackUpdater(MutableClock(tidspunkt(15, 27, 12)), slack, redTeam(), lagInnmeldingsoversikt())
+        val slack = FakeSpeilvaktSlack()
+        val updater = SlackUpdater(MutableClock(tidspunkt(15, 27, 12)), slack, vaktplan(), lagInnmeldingsoversikt())
 
         updater.update()
 
@@ -211,10 +211,10 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `poster ikke på nytt etter omstart når morgenmeldingen og oversikten finnes`() {
-        val slack = FakeRedTeamSlack()
-        SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, redTeam(), lagInnmeldingsoversikt()).update()
+        val slack = FakeSpeilvaktSlack()
+        SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, vaktplan(), lagInnmeldingsoversikt()).update()
 
-        val etterOmstart = SlackUpdater(MutableClock(tidspunkt(10, 27, 12)), slack, redTeam(), lagInnmeldingsoversikt())
+        val etterOmstart = SlackUpdater(MutableClock(tidspunkt(10, 27, 12)), slack, vaktplan(), lagInnmeldingsoversikt())
         etterOmstart.update()
 
         assertEquals(1, slack.postedeMorgenmeldinger.size)
@@ -224,13 +224,13 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `poster manglende oversikt i tråden til morgenmeldingen som finnes`() {
-        val slack = FakeRedTeamSlack()
+        val slack = FakeSpeilvaktSlack()
         val utenTilgang = lagInnmeldingsoversikt(FakeInnmeldingskilde(feil = RuntimeException("not_in_channel")))
-        SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, redTeam(), utenTilgang).update()
+        SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, vaktplan(), utenTilgang).update()
         assertEquals(0, slack.oversikter.size)
 
         val oversikt = lagInnmeldingsoversikt()
-        SlackUpdater(MutableClock(tidspunkt(10, 27, 12)), slack, redTeam(), oversikt).update()
+        SlackUpdater(MutableClock(tidspunkt(10, 27, 12)), slack, vaktplan(), oversikt).update()
 
         assertEquals(1, slack.postedeMorgenmeldinger.size)
         assertEquals(listOf(slack.ts(DESEMBER_27) to oversikt.lag(tidspunkt(10, 27, 12))), slack.oversikter)
@@ -238,10 +238,10 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `feil i oversikten stopper ikke morgenmeldingen og blir prøvd på nytt`() {
-        val slack = FakeRedTeamSlack()
+        val slack = FakeSpeilvaktSlack()
         val kilde = FakeInnmeldingskilde(feil = RuntimeException("not_in_channel"))
         val testklokke = MutableClock(tidspunkt(8, 27, 12))
-        val updater = SlackUpdater(testklokke, slack, redTeam(), lagInnmeldingsoversikt(kilde))
+        val updater = SlackUpdater(testklokke, slack, vaktplan(), lagInnmeldingsoversikt(kilde))
 
         updater.update()
         updater.update()
@@ -254,8 +254,8 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `poster ikke morgenmeldingen når gruppa ikke kan oppdateres, og prøver igjen neste gang`() {
-        val slack = FakeRedTeamSlack(feilVedGruppeoppdatering = RuntimeException("ratelimited"))
-        val updater = SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, redTeam(), lagInnmeldingsoversikt())
+        val slack = FakeSpeilvaktSlack(feilVedGruppeoppdatering = RuntimeException("ratelimited"))
+        val updater = SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, vaktplan(), lagInnmeldingsoversikt())
 
         updater.update()
         assertEquals(0, slack.postedeMorgenmeldinger.size)
@@ -270,8 +270,8 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `poster ingenting når det ikke går å se etter morgenmeldingen`() {
-        val slack = FakeRedTeamSlack(feilVedSøk = RuntimeException("missing_scope"))
-        val updater = SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, redTeam(), lagInnmeldingsoversikt())
+        val slack = FakeSpeilvaktSlack(feilVedSøk = RuntimeException("missing_scope"))
+        val updater = SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, vaktplan(), lagInnmeldingsoversikt())
 
         updater.update()
 
@@ -282,9 +282,9 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `poster oversikten hver dag, men tagger og oppdaterer gruppa bare på arbeidsdager med speilvakt`() {
-        val slack = FakeRedTeamSlack()
+        val slack = FakeSpeilvaktSlack()
         val testklokke = MutableClock(tidspunkt(7, 23, 12))
-        val updater = SlackUpdater(testklokke, slack, redTeam(), lagInnmeldingsoversikt())
+        val updater = SlackUpdater(testklokke, slack, vaktplan(), lagInnmeldingsoversikt())
 
         listOf(23, 24, 25, 26, 27).forEach { dag ->
             testklokke.nyttTidspunkt(8, dag.toLong(), 12)
@@ -295,20 +295,20 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
         // 24. er lørdag, 25. søndag og 1. juledag, 26. 2. juledag
         val fridager = listOf(24, 25, 26).map { LocalDate.of(2022, 12, it) }
         assertEquals(listOf(LocalDate.of(2022, 12, 23), DESEMBER_27), slack.postedeMorgenmeldinger)
-        assertEquals(fridager, slack.morgenmeldingerUtenRedTeam)
+        assertEquals(fridager, slack.morgenmeldingerUtenSpeilvakt)
         assertEquals(2, slack.gruppeoppdateringer)
         assertEquals(5, slack.oversikter.size)
     }
 
     @Test
     fun `tagger forrige speilvakt i morgenmeldingen og lar gruppa være når ingen har speilvakt`() {
-        val slack = FakeRedTeamSlack()
-        val updater = SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, redTeam(medSpeilvakt = false), lagInnmeldingsoversikt())
+        val slack = FakeSpeilvaktSlack()
+        val updater = SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, vaktplan(medSpeilvakt = false), lagInnmeldingsoversikt())
 
         updater.update()
 
         assertEquals(emptyList(), slack.postedeMorgenmeldinger)
-        assertEquals(listOf(DESEMBER_27), slack.morgenmeldingerUtenRedTeam)
+        assertEquals(listOf(DESEMBER_27), slack.morgenmeldingerUtenSpeilvakt)
         assertEquals(listOf(true), slack.taggetManglerVakt)
         assertEquals(0, slack.gruppeoppdateringer)
         assertEquals(1, slack.oversikter.size)
@@ -316,10 +316,10 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `tagger ikke på fridager`() {
-        val slack = FakeRedTeamSlack()
-        SlackUpdater(MutableClock(tidspunkt(8, 24, 12)), slack, redTeam(), lagInnmeldingsoversikt()).update()
+        val slack = FakeSpeilvaktSlack()
+        SlackUpdater(MutableClock(tidspunkt(8, 24, 12)), slack, vaktplan(), lagInnmeldingsoversikt()).update()
 
-        assertEquals(listOf(LocalDate.of(2022, 12, 24)), slack.morgenmeldingerUtenRedTeam)
+        assertEquals(listOf(LocalDate.of(2022, 12, 24)), slack.morgenmeldingerUtenSpeilvakt)
         assertEquals(emptyList(), slack.taggetManglerVakt)
     }
 
@@ -332,21 +332,21 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `override på en fridag oppdaterer ikke gruppa`() {
-        val slack = FakeRedTeamSlack()
-        val updater = SlackUpdater(MutableClock(tidspunkt(10, 24, 12)), slack, redTeam(), lagInnmeldingsoversikt())
+        val slack = FakeSpeilvaktSlack()
+        val updater = SlackUpdater(MutableClock(tidspunkt(10, 24, 12)), slack, vaktplan(), lagInnmeldingsoversikt())
 
-        updater.handleOverride(LocalDate.of(2022, 12, 24), redTeam().teamFor(LocalDate.of(2022, 12, 24)))
+        updater.handleOverride(LocalDate.of(2022, 12, 24), vaktplan().teamFor(LocalDate.of(2022, 12, 24)))
 
         assertEquals(0, slack.gruppeoppdateringer)
     }
 
     @Test
     fun `legger sammendraget inn i morgenmeldingen og oppdaterer det bare når tallene endres`() {
-        val slack = FakeRedTeamSlack()
+        val slack = FakeSpeilvaktSlack()
         val kilde = FakeInnmeldingskilde()
         val oversikt = lagInnmeldingsoversikt(kilde)
         val testklokke = MutableClock(tidspunkt(8, 27, 12))
-        val updater = SlackUpdater(testklokke, slack, redTeam(), oversikt)
+        val updater = SlackUpdater(testklokke, slack, vaktplan(), oversikt)
 
         updater.update()
         updater.update()
@@ -394,9 +394,9 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `legger sammendraget av Jira-sakene inn i morgenmeldingen`() {
-        val slack = FakeRedTeamSlack()
+        val slack = FakeSpeilvaktSlack()
         val jira = Jiraoversikt(FakeInnmeldingskilde(listOf(innmelding())), START_DATE)
-        val updater = SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, redTeam(), lagInnmeldingsoversikt(), jira)
+        val updater = SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, vaktplan(), lagInnmeldingsoversikt(), jira)
 
         updater.update()
         updater.update()
@@ -415,9 +415,9 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `poster Jira-sakene i en egen melding i tråden`() {
-        val slack = FakeRedTeamSlack()
+        val slack = FakeSpeilvaktSlack()
         val jira = Jiraoversikt(FakeInnmeldingskilde(listOf(innmelding())), START_DATE)
-        val updater = SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, redTeam(), lagInnmeldingsoversikt(), jira)
+        val updater = SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, vaktplan(), lagInnmeldingsoversikt(), jira)
 
         updater.update()
 
@@ -427,11 +427,11 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `oppdaterer Jira-sakene høyst én gang i minuttet, og bare når de er endret`() {
-        val slack = FakeRedTeamSlack()
+        val slack = FakeSpeilvaktSlack()
         val kilde = FakeInnmeldingskilde()
         val jira = Jiraoversikt(kilde, START_DATE)
         val testklokke = MutableClock(tidspunkt(8, 27, 12))
-        val updater = SlackUpdater(testklokke, slack, redTeam(), lagInnmeldingsoversikt(), jira)
+        val updater = SlackUpdater(testklokke, slack, vaktplan(), lagInnmeldingsoversikt(), jira)
         updater.update()
 
         kilde.innmeldinger = listOf(innmelding())
@@ -450,9 +450,9 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `feil i Jira-sakene stopper ikke oversikten over vaktsaker`() {
-        val slack = FakeRedTeamSlack()
+        val slack = FakeSpeilvaktSlack()
         val jira = Jiraoversikt(FakeInnmeldingskilde(feil = RuntimeException("not_in_channel")), START_DATE)
-        val updater = SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, redTeam(), lagInnmeldingsoversikt(), jira)
+        val updater = SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, vaktplan(), lagInnmeldingsoversikt(), jira)
 
         updater.update()
 
@@ -462,21 +462,21 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `tuller bare én gang per fredag, også etter omstart`() {
-        val slack = FakeRedTeamSlack()
+        val slack = FakeSpeilvaktSlack()
         val fredag = tidspunkt(9, 23, 12)
-        val updater = SlackUpdater(MutableClock(fredag), slack, redTeam(), lagInnmeldingsoversikt())
+        val updater = SlackUpdater(MutableClock(fredag), slack, vaktplan(), lagInnmeldingsoversikt())
         updater.update()
         updater.update()
 
-        SlackUpdater(MutableClock(fredag.plusSeconds(600)), slack, redTeam(), lagInnmeldingsoversikt()).update()
+        SlackUpdater(MutableClock(fredag.plusSeconds(600)), slack, vaktplan(), lagInnmeldingsoversikt()).update()
 
         assertEquals(listOf(LocalDate.of(2022, 12, 23)), slack.tull)
     }
 
     @Test
     fun `tuller ikke når det ikke går å se om det er tullet i dag`() {
-        val slack = FakeRedTeamSlack(feilVedTullesøk = RuntimeException("missing_scope"))
-        val updater = SlackUpdater(MutableClock(tidspunkt(9, 23, 12)), slack, redTeam(), lagInnmeldingsoversikt())
+        val slack = FakeSpeilvaktSlack(feilVedTullesøk = RuntimeException("missing_scope"))
+        val updater = SlackUpdater(MutableClock(tidspunkt(9, 23, 12)), slack, vaktplan(), lagInnmeldingsoversikt())
 
         updater.update()
 
@@ -486,12 +486,12 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
     @Test
     fun `lager riktig tekst for posting til slack`() {
         val dato = START_DATE.plusDays(2)
-        val etRedTeam = redTeam()
-        assertEquals("<@slackid-Morten>, <@slackid-Sondre>", (etRedTeam.teamFor(dato) as Workday).toPostText())
+        val enVaktplan = vaktplan()
+        assertEquals("<@slackid-Morten>, <@slackid-Sondre>", (enVaktplan.teamFor(dato) as Workday).toPostText())
 
-        etRedTeam.override(listOf("David", "Sondre"), dato)
+        enVaktplan.override(listOf("David", "Sondre"), dato)
 
-        assertEquals("<@slackid-David>, <@slackid-Sondre>", (etRedTeam.teamFor(dato) as Workday).toPostText())
+        assertEquals("<@slackid-David>, <@slackid-Sondre>", (enVaktplan.teamFor(dato) as Workday).toPostText())
     }
 }
 
@@ -500,14 +500,14 @@ private val DESEMBER_27 = LocalDate.of(2022, 12, 27)
 private fun innmelding(vararg emojier: String) = Innmelding("1", tidspunkt(9, 26, 12), emojier.associateWith { listOf("U1") })
 
 /** Oppfører seg som kanalen i Slack: husker hva som er postet, også på tvers av omstarter. */
-private class FakeRedTeamSlack(
+private class FakeSpeilvaktSlack(
     var feilVedGruppeoppdatering: Exception? = null,
     private val feilVedSøk: Exception? = null,
     private val feilVedTullesøk: Exception? = null,
-) : RedTeamSlack {
+) : SpeilvaktSlack {
     private val kanal = mutableMapOf<LocalDate, Morgenmelding>()
     val postedeMorgenmeldinger = mutableListOf<LocalDate>()
-    val morgenmeldingerUtenRedTeam = mutableListOf<LocalDate>()
+    val morgenmeldingerUtenSpeilvakt = mutableListOf<LocalDate>()
     val taggetMorgenmelding = mutableListOf<Boolean>()
     val trådsvar = mutableListOf<Pair<String, String>>()
     val taggetManglerVakt = mutableListOf<Boolean>()
@@ -534,7 +534,7 @@ private class FakeRedTeamSlack(
         return kanal[dato]
     }
 
-    override fun postRedTeam(
+    override fun postSpeilvakt(
         team: Workday,
         tagg: Boolean,
     ): String {
@@ -544,14 +544,14 @@ private class FakeRedTeamSlack(
         return ts(team.date)
     }
 
-    override fun postMorgenmeldingUtenRedTeam(
+    override fun postMorgenmeldingUtenSpeilvakt(
         dato: LocalDate,
         manglerVakt: Boolean,
         tagg: Boolean,
     ): String {
-        morgenmeldingerUtenRedTeam += dato
+        morgenmeldingerUtenSpeilvakt += dato
         if (manglerVakt) taggetManglerVakt += tagg
-        kanal[dato] = Morgenmelding(ts(dato), innmeldingsoversiktTs = null, tekst = morgenmeldingUtenRedTeamTekst(dato))
+        kanal[dato] = Morgenmelding(ts(dato), innmeldingsoversiktTs = null, tekst = morgenmeldingUtenSpeilvaktTekst(dato))
         return ts(dato)
     }
 
@@ -617,7 +617,7 @@ private class FakeRedTeamSlack(
         tull += dato
     }
 
-    override fun updateRedTeamGroup(team: Workday) {
+    override fun updateSpeilvaktGroup(team: Workday) {
         feilVedGruppeoppdatering?.let { throw it }
         gruppeoppdateringer++
     }

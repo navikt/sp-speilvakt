@@ -6,7 +6,7 @@ import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.nio.ByteBuffer
 
-/** vet hvordan man henter ut og lagrer ned red-team-greier fra gcp */
+/** vet hvordan man henter ut og lagrer ned vaktplanen fra gcp */
 interface Bøtte {
     fun hentOverstyringer(): String? = null
 

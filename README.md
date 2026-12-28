@@ -1,6 +1,6 @@
 # Speilvakt
 
-Holder styr på Speilvakt i Team SAS, slik at både de som har vakt og de som trenger hjelp, vet hvem som er på vakt hvilken dag. Speilvakt het tidligere red team, og koden bruker fortsatt det navnet.
+Holder styr på Speilvakt i Team SAS, slik at både de som har vakt og de som trenger hjelp, vet hvem som er på vakt hvilken dag. Speilvakt het tidligere red team.
 
 ## Hva appen gjør
 

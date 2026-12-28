@@ -3,12 +3,12 @@ package no.nav.helse.slack
 import no.nav.helse.innmeldinger.Innmeldingsoversikt
 import no.nav.helse.innmeldinger.Jiraoversikt
 import no.nav.helse.model.Day
-import no.nav.helse.model.RedTeam
+import no.nav.helse.model.Vaktplan
 import no.nav.helse.model.Workday
-import no.nav.helse.slack.RedTeamSlack.Companion.medSammendrag
-import no.nav.helse.slack.RedTeamSlack.Companion.medSammendragFra
-import no.nav.helse.slack.RedTeamSlack.Companion.morgenmeldingstekst
-import no.nav.helse.slack.RedTeamSlack.Companion.nyeSpeilvakterTekst
+import no.nav.helse.slack.SpeilvaktSlack.Companion.medSammendrag
+import no.nav.helse.slack.SpeilvaktSlack.Companion.medSammendragFra
+import no.nav.helse.slack.SpeilvaktSlack.Companion.morgenmeldingstekst
+import no.nav.helse.slack.SpeilvaktSlack.Companion.nyeSpeilvakterTekst
 import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.DayOfWeek
@@ -20,16 +20,16 @@ import java.time.LocalTime
 
 class SlackUpdater(
     private val clock: Clock,
-    private val slackClient: RedTeamSlack,
-    private val redTeam: RedTeam,
+    private val slackClient: SpeilvaktSlack,
+    private val vaktplan: Vaktplan,
     private val innmeldingsoversikt: Innmeldingsoversikt,
     private val jiraoversikt: Jiraoversikt? = null,
 ) {
-    private val logger = LoggerFactory.getLogger("red-team-slack-updater")
+    private val logger = LoggerFactory.getLogger("speilvakt-slack-updater")
     private val now get() = LocalDateTime.now(clock)
     private val today get() = now.toLocalDate()
 
-    // Nye meldinger postes mellom 8 og 20, og red team tagges bare mellom 8 og 16. Oversikten oppdateres når som helst.
+    // Nye meldinger postes mellom 8 og 20, og de som har speilvakt, tagges bare mellom 8 og 16. Oversikten oppdateres når som helst.
     private val postetimer = 8 until 20
     private val taggetimer = 8 until 16
     private val tagg get() = now.hour in taggetimer
@@ -63,11 +63,11 @@ class SlackUpdater(
         før: Day,
     ) {
         if (overrideDate != today) return
-        val redTeamForDay = redTeam.teamFor(today)
-        if (redTeamForDay !is Workday) return
+        val vaktForDagen = vaktplan.teamFor(today)
+        if (vaktForDagen !is Workday) return
         try {
             // Slack-gruppa kan ikke være tom, så den beholder de forrige når ingen har speilvakt
-            if (redTeamForDay.harSpeilvakt()) slackClient.updateRedTeamGroup(redTeamForDay)
+            if (vaktForDagen.harSpeilvakt()) slackClient.updateSpeilvaktGroup(vaktForDagen)
         } catch (e: Exception) {
             logger.warn("Klarte ikke å oppdatere Slack-gruppa etter at speilvakt ble endret", e)
         }
@@ -75,7 +75,7 @@ class SlackUpdater(
             // Uten morgenmelding er det ingenting å redigere. Den får med endringen når den postes.
             val morgenmelding = slackClient.finnMorgenmelding(today) ?: return
             val skalTagge = tagg
-            val nyTekst = medSammendragFra(morgenmelding.tekst, morgenmeldingstekst(redTeamForDay, skalTagge))
+            val nyTekst = medSammendragFra(morgenmelding.tekst, morgenmeldingstekst(vaktForDagen, skalTagge))
             slackClient.oppdaterMorgenmelding(ts = morgenmelding.ts, dato = today, tekst = nyTekst)
             logger.info("Morgenmeldingen er oppdatert med ny speilvakt")
             val tidligere =
@@ -84,7 +84,7 @@ class SlackUpdater(
                     .orEmpty()
                     .map { it.slackId }
                     .toSet()
-            val nye = redTeamForDay.speilvakt.filterNot { it.slackId in tidligere }
+            val nye = vaktForDagen.speilvakt.filterNot { it.slackId in tidligere }
             if (skalTagge && nye.isNotEmpty()) slackClient.svarITråden(morgenmelding.ts, nyeSpeilvakterTekst(nye))
         } catch (e: Exception) {
             logger.warn("Klarte ikke å oppdatere morgenmeldingen etter at speilvakt ble endret", e)
@@ -140,7 +140,7 @@ class SlackUpdater(
             val tekst = tekster.oversikt
             if (jiraoversiktTs == null) {
                 sistPostetJira = Oversikt(slackClient.postJiraoversikt(tråd = tråd, tekst = tekst), tekst)
-                logger.info("Oversikten over Jira-saker er postet i tråden til dagens red team")
+                logger.info("Oversikten over Jira-saker er postet i tråden til dagens speilvakt")
             } else if (sistPostetJira != Oversikt(jiraoversiktTs, tekst)) {
                 slackClient.oppdaterJiraoversikt(ts = jiraoversiktTs, tekst = tekst)
                 sistPostetJira = Oversikt(jiraoversiktTs, tekst)
@@ -154,25 +154,25 @@ class SlackUpdater(
     // På dager uten speilvakt kommer oversikten likevel, i tråden til en morgenmelding uten speilvakt.
     // På arbeidsdager der ingen er valgt, tagger den Slack-gruppa, som fortsatt har de som hadde vakt sist.
     private fun postMorgenmelding(): String? {
-        val redTeamForDay = redTeam.teamFor(today)
-        if (redTeamForDay is Workday && redTeamForDay.harSpeilvakt()) return postMorgenmelding(redTeamForDay)
+        val vaktForDagen = vaktplan.teamFor(today)
+        if (vaktForDagen is Workday && vaktForDagen.harSpeilvakt()) return postMorgenmelding(vaktForDagen)
         return try {
-            slackClient.postMorgenmeldingUtenRedTeam(today, manglerVakt = redTeamForDay is Workday, tagg = tagg).also {
-                logger.info("Morgenmeldingen for en dag uten red team er postet")
+            slackClient.postMorgenmeldingUtenSpeilvakt(today, manglerVakt = vaktForDagen is Workday, tagg = tagg).also {
+                logger.info("Morgenmeldingen for en dag uten speilvakt er postet")
             }
         } catch (e: Exception) {
-            logger.warn("Klarte ikke å poste morgenmeldingen for en dag uten red team", e)
+            logger.warn("Klarte ikke å poste morgenmeldingen for en dag uten speilvakt", e)
             null
         }
     }
 
     // Gruppa oppdateres først, så en feil der ikke gir en morgenmelding som aldri får oppdatert gruppa
-    private fun postMorgenmelding(redTeamForDay: Workday): String? =
+    private fun postMorgenmelding(vaktForDagen: Workday): String? =
         try {
-            slackClient.updateRedTeamGroup(redTeamForDay)
-            logger.info("Today's red team has been updated in the slack user group")
-            slackClient.postRedTeam(redTeamForDay, tagg).also {
-                logger.info("Today's red team has been posted to slack")
+            slackClient.updateSpeilvaktGroup(vaktForDagen)
+            logger.info("Today's speilvakt has been updated in the slack user group")
+            slackClient.postSpeilvakt(vaktForDagen, tagg).also {
+                logger.info("Today's speilvakt has been posted to slack")
             }
         } catch (e: Exception) {
             logger.warn("Error occurred attempting to use slack API", e)
@@ -185,14 +185,14 @@ class SlackUpdater(
             val tekst = innmeldingsoversikt.lag(clock.instant())
             val ts = slackClient.postInnmeldingsoversikt(tråd = tråd, tekst = tekst)
             sistPostet = Oversikt(ts, tekst)
-            logger.info("Oversikten over innmeldinger er postet i tråden til dagens red team")
+            logger.info("Oversikten over innmeldinger er postet i tråden til dagens speilvakt")
         } catch (e: Exception) {
             logger.warn("Klarte ikke å poste oversikten over innmeldinger", e)
         }
     }
 
     // Sammendragene i morgenmeldingen kommer først etter at oversiktene er postet, og redigeres inn,
-    // så red team ikke blir tagget på nytt. Returnerer sammendraget av vaktsakene.
+    // så de som har speilvakt, ikke blir tagget på nytt. Returnerer sammendraget av vaktsakene.
     private fun oppdater(oversiktTs: String): String? {
         val tekster =
             try {

@@ -3,7 +3,7 @@ package no.nav.helse
 import no.nav.helse.innmeldinger.Innmelding
 import no.nav.helse.innmeldinger.Innmeldingskilde
 import no.nav.helse.innmeldinger.Innmeldingsoversikt
-import no.nav.helse.model.RedTeam
+import no.nav.helse.model.Vaktplan
 import no.nav.helse.model.Workday
 import java.time.Clock
 import java.time.Instant
@@ -14,12 +14,12 @@ import java.time.ZoneOffset
 import java.time.temporal.ChronoField
 import java.time.temporal.TemporalAmount
 
-open class AbstractRedTeamTest {
+open class AbstractVaktplanTest {
     protected open val START_DATE: LocalDate = LocalDate.of(2022, 1, 3)
 
     /** Sondre og Morten har speilvakt alle arbeidsdager i 2022, hvis ikke [medSpeilvakt] er usann. */
-    internal fun redTeam(medSpeilvakt: Boolean = true) =
-        RedTeam { genTeam("Sondre", "David", "Christian", "Morten", "Cecilie") }.apply {
+    internal fun vaktplan(medSpeilvakt: Boolean = true) =
+        Vaktplan { genTeam("Sondre", "David", "Christian", "Morten", "Cecilie") }.apply {
             if (!medSpeilvakt) return@apply
             LocalDate.of(2022, 1, 1).datesUntil(LocalDate.of(2023, 1, 1)).forEach { dato ->
                 if (teamFor(dato) !is Workday) return@forEach

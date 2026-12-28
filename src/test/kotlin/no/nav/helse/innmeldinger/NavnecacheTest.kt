@@ -1,6 +1,6 @@
 package no.nav.helse.innmeldinger
 
-import no.nav.helse.AbstractRedTeamTest.MutableClock
+import no.nav.helse.AbstractVaktplanTest.MutableClock
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.LocalDateTime

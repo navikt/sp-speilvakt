@@ -29,7 +29,7 @@ class SlackInnmeldinger(
     private val kanal: String,
     clock: Clock = Clock.system(ZoneId.of("Europe/Oslo")),
 ) : Innmeldingskilde {
-    private val logger = LoggerFactory.getLogger("red-team-innmeldinger")
+    private val logger = LoggerFactory.getLogger("speilvakt-innmeldinger")
     private val api = SlackWebApi(token)
     private val navnecache = Navnecache(clock, ::slåOppNavn)
 
